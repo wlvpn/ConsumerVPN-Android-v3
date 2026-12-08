@@ -324,7 +324,7 @@ val serversInDallas: List<Location.Server> =
 val wireGuardSettings = VpnProtocolSettings.WireGuard(
     allowLan = true,
     splitTunnelMode = SplitTunnelMode.Disabled,
-    splitTunnelDomains = emptyList(),
+    splitTunnelDomainMode = SplitTunnelDomainMode.Disabled,
     dns = DnsSettings.Default,
     authMode = WireGuardAuthMode.BearerToken
 )
@@ -333,7 +333,7 @@ val wireGuardSettings = VpnProtocolSettings.WireGuard(
 val ikev2Settings = VpnProtocolSettings.IKEv2(
     allowLan = true,
     splitTunnelMode = SplitTunnelMode.Disabled,
-    splitTunnelDomains = emptyList(),
+    splitTunnelDomainMode = SplitTunnelDomainMode.Disabled,
     dns = DnsSettings.Default
 )
 
@@ -341,7 +341,7 @@ val ikev2Settings = VpnProtocolSettings.IKEv2(
 val openVpnSettings = VpnProtocolSettings.OpenVpn(
     allowLan = true,
     splitTunnelMode = SplitTunnelMode.Disabled,
-    splitTunnelDomains = emptyList(),
+    splitTunnelDomainMode = SplitTunnelDomainMode.Disabled,
     dns = DnsSettings.Default,
     port = 443,
     internetProtocol = InternetProtocol.UDP,
@@ -456,7 +456,7 @@ The partner DNS can be selected upon creating a connection:
 val wireGuardSettings = VpnProtocolSettings.WireGuard(
     allowLan = true,
     splitTunnelMode = SplitTunnelMode.Disabled,
-    splitTunnelDomains = emptyList(),
+    splitTunnelDomainMode = SplitTunnelDomainMode.Disabled,
     dns = DnsSettings.Partner,   //  -> Partner DNS
     authMode = WireGuardAuthMode.BearerToken
 )
@@ -546,7 +546,7 @@ val exitCityRequest = LocationRequest.ByCityName(
 val wireguardSettings = VpnProtocolSettings.WireGuard(
     allowLan = true,
     splitTunnelMode = SplitTunnelMode.Disabled,
-    splitTunnelDomains = emptyList(),
+    splitTunnelDomainMode = SplitTunnelDomainMode.Disabled,
     dns = DnsSettings.Default,  
     authMode = WireGuardAuthMode.BearerToken,
     multihopConnection = MultihopConnection.Enabled(
@@ -599,42 +599,101 @@ key exchange, making the tunnel resistant to future quantum attacks. It is confi
 `quantumResistantMode` field on `VpnProtocolSettings.WireGuard` (and its Multihop variant). The
 field defaults to `QuantumResistantMode.Disabled`.
 
-There are three modes:
+There are two modes:
 
 | Mode | Behaviour |
 |---|---|
-| `QuantumResistantMode.Enabled` | Quantum resistant key exchange is attempted. If it fails, the connection proceeds without it. |
-| `QuantumResistantMode.Disabled` | Quantum resistant key exchange is skipped entirely. |
-| `QuantumResistantMode.DisconnectOnFailure` | Quantum resistant key exchange is attempted. If it fails, the VPN is disconnected and `ConnectToVpnResponse.UnableToMakeConnectionQuantumResistant` is emitted. |
+| `QuantumResistantMode.Enabled` | Traffic is blocked, the quantum resistant key exchange is attempted, and traffic is released once it succeeds. If it fails, the VPN is disconnected, unless the service disabled quantum resistance remotely (see [Remote disable (405)](#remote-disable-405)). |
+| `QuantumResistantMode.Disabled` | Quantum resistant key exchange is skipped entirely and traffic is never blocked. |
+
+#### Traffic blocking during the transition
+
+The key exchange runs over the tunnel after it is connected, which means there is a window in
+which the tunnel is up but its handshake is still classical. For as long as that window lasts,
+`Enabled` restricts the connection to the internal range that holds the WireGuard peer API and
+the DNS servers everything the exchange needs and nothing else and drops all other traffic.
+It is released only once the pre-shared key is in place.
+
+Because traffic is blocked for the whole transition, a failure can never fall back to the
+classical tunnel: releasing traffic at that point is exactly what the blocking exists to
+prevent. Any failure therefore disconnects the VPN and emits
+`ConnectToVpnResponse.UnableToMakeConnectionQuantumResistant`. The one exception is a remote
+disable by the service, described below, which is not a failure.
+
+#### Remote disable (405)
+
+Quantum resistance can be disabled remotely when the quantum resistant service has an issue. The
+service then answers the first key exchange request with HTTP **405**. The transition stops, the
+traffic blocked for it is restored, and the connection stays up on its classical handshake.
+There are no server retries, and `connectToVpn` emits `ConnectToVpnResponse.Success`, so a
+`Success` does not guarantee a quantum resistant connection while the service is disabled. Only if
+restoring the traffic fails is the VPN disconnected, without any server retry either. That case
+emits `ConnectToVpnResponse.ConnectToWireGuardFailure`, whose throwable message carries the reason
+and the server tag, e.g. `[City Dallas][Attempt 1/3]: Unable to restore allowed IPs after a
+remote disable`.
+
+#### Retrying on another server
+
+When the transition fails, the SDK first retries on another server before it reports the
+failure. It makes up to **3 server attempts** in total, counting the first one:
+
+- **Single-hop:** the failed server is dropped from the load balancer pool for the rest of the
+  connect request, and a different server in the **same city** is picked. A fresh WireGuard
+  connection is opened to it. If no other server is left in that city, the retries stop. Server
+  features only narrow the retry when a city was requested, the same as for the first pick.
+- **Multihop:** the backend picks the entry and exit servers, so the SDK asks it again for the
+  same cities. The backend may return the same servers; the SDK can't exclude the failed ones.
+- **Specific server:** when a single-hop connect request names a server
+  (`LocationRequest.ByServerName`, or a `Location.Server`), that choice is honoured and only one
+  attempt is made. Multihop always retries: its setup only keeps the city of a picked entry
+  server and the backend chooses the servers, so there is no picked server to honour.
+
+Each step of the key exchange keeps its own internal retries; those run inside every server
+attempt. A disconnect requested while retrying stops the retries and the request ends with
+`ConnectToVpnResponse.Success`, as with any aborted connection. The retries also stop when the
+VPN does not report the failed tunnel as down within a few seconds.
+
+Between two attempts, `listenVpnState()` reports `VpnState.Disconnected`, because the failed
+tunnel is torn down, and then `VpnState.Connecting` again for the next attempt. A `Disconnected`
+state during a connect request is therefore not final: wait for the `connectToVpn` result before
+treating the connection as over.
+
+The request always ends with the result of the last attempt. When the retries stop, that is its
+quantum resistant failure. A retry can also fail for another reason, for example fetching the
+WireGuard configuration of the new server; the request then ends with that failure instead.
+Whether to fail or fall back to another protocol at that point is up to the client.
+
+#### Tracking every failed attempt
+
+Each failed transition is also emitted on the same `connectToVpn` flow as
+`ConnectToVpnResponse.QuantumResistantAttemptFailed`, before the retry or the final result. It
+carries the `cityName` and `serverName` of the attempt (the exit's for multi-hop), the `attempt`
+number, `maxAttempts` and the same `reason` and `throwable` the final failure would carry. It is
+emitted for every failed attempt, including the last one and a server the user picked, so a
+request that fails three times emits it three times and then
+`UnableToMakeConnectionQuantumResistant` (or the failure that stopped the retries). A request that
+fails once and then connects emits it once and then `Success`.
+
+It is never the last response of a request, so don't treat it as the result: keep collecting until
+the flow completes, and don't map every non-`Success` response to a failure.
 
 ```kotlin
-// Attempt quantum resistant key exchange, continue on failure
+// Block traffic, attempt the quantum resistant key exchange, disconnect on failure
 val settings = VpnProtocolSettings.WireGuard(
     allowLan = true,
     splitTunnelMode = SplitTunnelMode.Disabled,
-    splitTunnelDomains = emptyList(),
+    splitTunnelDomainMode = SplitTunnelDomainMode.Disabled,
     dns = DnsSettings.Default,
     authMode = WireGuardAuthMode.BearerToken,
     multihopConnection = MultihopConnection.Disabled,
     quantumResistantMode = QuantumResistantMode.Enabled
 )
 
-// Strict — disconnect if quantum resistant key exchange fails
-val strictSettings = VpnProtocolSettings.WireGuard(
-    allowLan = true,
-    splitTunnelMode = SplitTunnelMode.Disabled,
-    splitTunnelDomains = emptyList(),
-    dns = DnsSettings.Default,
-    authMode = WireGuardAuthMode.BearerToken,
-    multihopConnection = MultihopConnection.Disabled,
-    quantumResistantMode = QuantumResistantMode.DisconnectOnFailure
-)
-
 // Disabled (default) — skip quantum resistant key exchange entirely
 val noQrSettings = VpnProtocolSettings.WireGuard(
     allowLan = true,
     splitTunnelMode = SplitTunnelMode.Disabled,
-    splitTunnelDomains = emptyList(),
+    splitTunnelDomainMode = SplitTunnelDomainMode.Disabled,
     dns = DnsSettings.Default,
     authMode = WireGuardAuthMode.BearerToken,
     multihopConnection = MultihopConnection.Disabled,
@@ -642,23 +701,29 @@ val noQrSettings = VpnProtocolSettings.WireGuard(
 )
 ```
 
-Handle the failure response when using `DisconnectOnFailure`:
+Handle the failure response when using `Enabled`:
 
 ```kotlin
 vpnConnection.connectToVpn(
     locationRequest = locationRequest,
-    vpnProtocolSettings = strictSettings
+    vpnProtocolSettings = settings
 ).map { response ->
     when (response) {
         ConnectToVpnResponse.Success -> // connected, tunnel is quantum resistant
+
+        is ConnectToVpnResponse.QuantumResistantAttemptFailed -> {
+            // One server attempt failed; not the result, the SDK retries or reports it next
+            val attempt = "${response.attempt}/${response.maxAttempts} on ${response.cityName}"
+        }
 
         is ConnectToVpnResponse.UnableToMakeConnectionQuantumResistant -> {
             // Quantum resistant key exchange failed — VPN was disconnected automatically
             val cause = response.throwable
             // `reason` is a diagnostic string for logs/telemetry (not a localized
-            // user-facing message). It is prefixed with the server city tag, e.g.
-            // "[City Amsterdam]: <message>" (single-hop) or
-            // "[Entry: Amsterdam Exit: New York]: <message>" (multi-hop).
+            // user-facing message). It is prefixed with the server city tag and the server
+            // attempt that failed, e.g. "[City Amsterdam][Attempt 3/3]: <message>"
+            // (single-hop) or "[Entry: Amsterdam Exit: New York][Attempt 3/3]: <message>"
+            // (multi-hop).
             val diagnostics = response.reason
         }
 
@@ -669,6 +734,39 @@ vpnConnection.connectToVpn(
 
 > **NOTE**: Quantum Resistant is only available for WireGuard connections (single-hop and
 > Multihop). It has no effect on OpenVPN or IKEv2.
+
+### WireGuard MTU
+
+On TV devices, WireGuard connections (single-hop and Multihop) size the tunnel MTU from the
+network the device is using instead of the fixed 1280. A device counts as a TV when it runs in the
+television UI mode or declares the Leanback feature, which covers Android TV, Google TV and Fire
+TV. Every other device, phones and tablets included, keeps the fixed 1280. There is nothing to
+configure.
+
+| Case | Tunnel MTU |
+|---|---|
+| Not a TV device | 1280 |
+| The network reports its MTU | network MTU − 80, kept between 1280 and 1420 |
+| MTU not reported, Wi-Fi | 1420 |
+| MTU not reported, mobile data | 1280 |
+| MTU not reported, any other network, or it can't be read | 1420 |
+| The app does not declare `ACCESS_NETWORK_STATE` | 1280 |
+
+- **80** is the WireGuard overhead over IPv6 (IPv6 header 40, UDP 8, WireGuard 32).
+- **1280** is the IPv6 minimum MTU, so IPv6 keeps working inside the tunnel.
+- **1420** is a standard 1500 network minus that overhead, which is also WireGuard's own default.
+  It caps networks with a larger MTU, such as jumbo frame LANs, whose path to the server is
+  unlikely to carry more.
+- On mobile data, only an MTU reported by the carrier is used. The modem interface usually reports
+  a nominal 1500 that says nothing about the carrier's path, so it is ignored.
+
+The MTU is picked once, when the connection starts. A later network change, for example from
+Wi-Fi to mobile data, keeps that MTU until the next connection. A link narrower than the one the
+device is connected to, such as a PPPoE modem (1492) behind Wi-Fi, is only taken into account when
+the device reports that smaller MTU itself.
+
+The network is read with the `ACCESS_NETWORK_STATE` permission, which is already a requirement in
+the README. Apps that do not declare it keep the fixed 1280.
 
 # Default Geolocation settings
 
@@ -688,3 +786,26 @@ VpnSdk.setup(
    )
 )
 ```
+
+# Legacy IPGeo request
+
+By default the geolocation is fetched from the VPN API, which requires a logged in user. When
+there is no user session, `fetchGeoLocation()` cannot reach the service.
+
+If you need the geolocation without a session (for example, before or while the user logs in),
+you can enable the legacy IPGeo request, which does not require authentication. Once enabled,
+every geolocation request goes to the legacy IPGeo service, including the one used to pick the
+nearest server when connecting.
+
+```kotlin
+VpnSdk.setup(
+    ... //configuration,
+    featureCompatibility = FeatureCompatibility(
+        enableLegacyIpGeoRequest = IpGeoCompat.Enabled()
+    )
+)
+```
+
+`IpGeoCompat.Enabled()` uses the default IPGeo host; pass an `IpGeoApi` to `IpGeoCompat.Enabled`
+only if you need a different one. Leave the setting out (or use `IpGeoCompat.Disabled`) to keep
+using the VPN API.

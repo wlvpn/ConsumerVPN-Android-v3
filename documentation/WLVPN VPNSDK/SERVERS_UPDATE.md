@@ -13,4 +13,19 @@ Perform background server updates every 12 hours, even if the user hasn't active
 
 ## Manual User-Initiated Updates:
 
-Allow the user to update the server list manually. (The update should bypassing the 30 minutes checkup)
+Allow the user to update the server list manually. (The update should bypass the 30 minutes checkup)
+
+## Dedicated IP servers:
+
+`VpnConnection.updateServers()` also refreshes the dedicated IP servers when the user has the
+dedicated IP entitlement. The entitlement is read from the API configuration saved the last time
+the SDK fetched it (for example on login or an explicit `VpnAccount.refreshToken()` call). If it
+is present, the SDK fetches the API configuration and the dedicated IP servers again before
+updating the regular server list. Users without the entitlement get no extra request. When a
+fetched configuration no longer has the entitlement, the stored dedicated IP servers are removed.
+
+If the API configuration request fails, `updateServers()` still updates the regular server list.
+If the session can't be refreshed (for example an expired refresh token), `updateServers()`
+returns that failure without requesting the servers. A user who gets the entitlement after the
+last saved configuration sees their dedicated IP servers after the next login or `refreshToken()`
+call.

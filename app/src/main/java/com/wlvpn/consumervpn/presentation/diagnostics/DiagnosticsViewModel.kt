@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.wlvpn.consumervpn.application.interactor.settings.diagnostics.ClearDiagnosticsContract
 import com.wlvpn.consumervpn.application.interactor.settings.diagnostics.RetrieveDiagnosticsPathContract
 import com.wlvpn.consumervpn.application.interactor.settings.diagnostics.RetrieveDiagnosticsContract
+import com.wlvpn.consumervpn.application.interactor.settings.diagnostics.RetrieveDiagnosticsContract.Status.UnableToRetrieveDiagnosticsFailure
 import com.wlvpn.consumervpn.domain.value.DeviceInformation
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -47,8 +48,7 @@ class DiagnosticsViewModel @Inject constructor(
                                 )
                             )
                         }
-                        is RetrieveDiagnosticsContract.Status.UnableToRetrieveDiagnosticsFailure ->
-                        {
+                        is UnableToRetrieveDiagnosticsFailure -> {
                             Timber.e(status.throwable, "Failed to load diagnostics file")
                             diagnosticsEvent.postValue(DiagnosticsEvent.Error)
                         }

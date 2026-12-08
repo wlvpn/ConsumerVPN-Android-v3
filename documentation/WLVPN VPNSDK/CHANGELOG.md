@@ -1,7 +1,149 @@
 # VPN SDK Changelog
 
+## VPN SDK v2.9.4
+
+### Improvements
+- Updated Bouncy Castle (`org.bouncycastle:bcprov-jdk18on`) from 1.84 to 1.87, which fixes the
+  known vulnerabilities reported for 1.84. The quantum resistant (ML-KEM) key exchange now uses
+  the standard Bouncy Castle ML-KEM API, as the deprecated one it used was removed in 1.86. Its
+  behavior is unchanged. SDK versions before this one fail the quantum resistant transition if the
+  app forces Bouncy Castle 1.86 or newer.
+
+### Breaking Changes
+- Bouncy Castle 1.87 adds a `META-INF/LICENSE.md` file. If the app also bundles another library
+  that ships this file, the build fails with `2 files found with path 'META-INF/LICENSE.md'`. To
+  fix it, add the following to the app `build.gradle` under `android.packaging.resources`:
+
+  ```kotlin
+  android {
+      packaging {
+          resources {
+              merges += "/META-INF/LICENSE.md"
+          }
+      }
+  }
+  ```
+
+## VPN SDK v2.9.3
+
+### Improvements
+- Fixed WireGuard connections with `SplitTunnelDomainMode.AllowedDomains` failing with
+  `PossiblePortBlockedFailure` shortly after connecting when a protected, partner or custom DNS is
+  set. The connection now stays on WireGuard instead of falling back to another protocol.
+
+## VPN SDK v2.9.2
+
+### Improvements
+- Added `FeatureCompatibility.enableLegacyIpGeoRequest`. With `IpGeoCompat.Enabled()` the
+  geolocation is fetched from the legacy IPGeo service, which does not require a user session, so
+  `fetchGeoLocation()` works before and during login. It also provides the geolocation used to pick
+  the server for `Location.Nearest`. It is disabled by default, so the geolocation comes from the
+  VPN API.
+- Optimized WireGuard connections on TV devices: the tunnel now adapts to the network the device is
+  using. No client changes are needed. [See WireGuard MTU](/documentation/USAGE.md#wireguard-mtu).
+
+## VPN SDK v2.9.1
+
+### Improvements
+- Updated the WireGuard native library to upstream wireguard-android 1.0.20260315, with
+  wireguard-go 0.0.20250522 and Go 1.24.3. This is an internal change, transparent for clients.
+- Fixed WireGuard connections with `QuantumResistantMode.Enabled` that could stay connected but
+  without internet access after the quantum resistant transition. The pre-shared key is now in
+  place before the blocked traffic is released. A pre-shared key that fails to apply now fails the
+  transition like any other quantum resistant failure, instead of the connection being reported as
+  quantum resistant.
+- Fixed a WireGuard tunnel that could stay up when the connection was disconnected while it was
+  still being established. The tunnel is now taken down as soon as it is up, so `listenVpnState()`
+  can briefly report `Connected` before `Disconnected`.
+
+## VPN SDK v2.9.0
+
+### New Items
+- Traffic is now blocked while a WireGuard connection transitions to quantum resistant. The
+  tunnel is restricted to the internal range holding the WireGuard peer API and the DNS servers
+  for the duration of the MLKEM exchange, so no traffic is carried over a handshake that is still
+  classical, and is released once the pre-shared key is in place.
+- When the quantum resistant transition fails, the connection is now retried on another server
+  before failing, up to 3 server attempts in total. Single-hop connections drop the failed server
+  and pick a different one in the same city; Multihop connections ask the backend for the city pair
+  again, and since the backend picks the servers it may return the same ones. A single-hop
+  connection to a server the user picked is not retried. Between two attempts the VPN state goes
+  through `Disconnected` before `Connecting` again, so a `Disconnected` state during a connect
+  request is not final; wait for the `connectToVpn` result. The request ends with the result of
+  the last attempt: once the attempts run out (or no other server is left), that is its quantum
+  resistant failure, as before, and the failure's `reason` now carries the attempt, e.g.
+  `[City Dallas][Attempt 3/3]: <message>`. A retry that fails for another reason, such as fetching
+  the WireGuard configuration, ends the request with that failure instead.
+- Quantum resistance can now be disabled remotely. When the quantum resistant service answers the
+  first key exchange request with HTTP 405, the transition stops, the blocked traffic is restored
+  and the connection stays up without quantum resistance. No server retry is made and
+  `connectToVpn` reports `Success`.
+- Added support for longer username and password for OpenVPN
+
+### Breaking Changes
+- `QuantumResistantMode.Enabled` now disconnects when the quantum resistant transition fails,
+  instead of continuing over the classical tunnel. Since traffic is blocked for the whole
+  transition, releasing it on failure would defeat the blocking. Use
+  `QuantumResistantMode.Disabled` for a connection that never blocks traffic and never fails for
+  quantum resistant reasons.
+- `QuantumResistantMode.DisconnectOnFailure` has been removed. `Enabled` now has exactly the
+  behaviour it described, so the two were indistinguishable; replace any use of it with
+  `QuantumResistantMode.Enabled`.
+- `connectToVpn` can now emit more than one response. Every failed quantum resistant transition is
+  emitted as the new `ConnectToVpnResponse.QuantumResistantAttemptFailed` (city, server, attempt,
+  max attempts, reason) before the retry or the final result. It is never the last response:
+  clients that treat the first response, or any non-`Success` one, as the result must skip it and
+  keep collecting until the flow completes.
+
+### Known Issues
+- While a quantum resistant transition is retried on another server, `listenVpnState()` briefly
+  reports `Disconnected` for the failed tunnel before `Connecting` for the next attempt, so a
+  client that reacts to every state change shows a short disconnect flicker. The `connectToVpn`
+  result is not affected.
+
+## VPN SDK v2.8.3
+
+### New Items
+- Added reverse split tunneling for domains. Domain-based split tunneling is now controlled by a
+new `SplitTunnelDomainMode` sealed interface on every `VpnProtocolSettings` variant
+(`WireGuard`, `OpenVpn`, `IKEv2`):
+  - `SplitTunnelDomainMode.Disabled` — no domain-based split tunneling is applied.
+  - `SplitTunnelDomainMode.DisallowedDomains(domains)` — listed domains bypass the VPN;
+  everything else routes through the VPN. Equivalent to the previous `splitTunnelDomains`
+  behavior.
+  - `SplitTunnelDomainMode.AllowedDomains(domains)` — only listed domains route through the VPN;
+  everything else bypasses the VPN. New reverse split tunneling mode.
+- With `AllowedDomains`, the tunnel DNS servers are also routed through the VPN, plus the quantum
+resistant API hosts on WireGuard when `QuantumResistantMode` is not `Disabled`. `allowLan`
+has no effect in this mode, and the connection ends in `VpnState.DisconnectedError` when none of
+the listed hostnames resolve. On WireGuard with quantum resistance on, the quantum resistant host
+counts as one of them.
+
+### Breaking Changes
+- The `splitTunnelDomains: List<String>` field on `VpnProtocolSettings.WireGuard`,
+`VpnProtocolSettings.OpenVpn`, and `VpnProtocolSettings.IKEv2` has been replaced by
+`splitTunnelDomainMode: SplitTunnelDomainMode`. Migrate by wrapping existing lists with
+`SplitTunnelDomainMode.DisallowedDomains(...)`, or pass `SplitTunnelDomainMode.Disabled` when no
+domain split tunneling is desired. `DisallowedDomains` or `AllowedDomains` with an empty or blank
+list is rejected with the new `ConnectToVpnResponse.EmptySplitTunnelDomains`, which a `when` over
+`ConnectToVpnResponse` without an `else` branch must now handle.
+
+  ```kotlin
+  // Before
+  splitTunnelDomains = listOf("example.com")
+
+  // After
+  splitTunnelDomainMode = SplitTunnelDomainMode.DisallowedDomains(listOf("example.com"))
+
+  // Before
+  splitTunnelDomains = emptyList()
+
+  // After
+  splitTunnelDomainMode = SplitTunnelDomainMode.Disabled
+  ```
+
 ## VPN SDK v2.8.2
-- New dedicated IP functionality [See dedicated IP](DEDICATED_IP.md).
+- New dedicated IP functionality [See dedicated IP](/documentation/DEDICATED_IP.md).
 
 ## VPN SDK v2.8.1
 

@@ -3,27 +3,27 @@ object BuildPlugins {
     // Used in normal the 'new' plugin block
     val androidApplication = Dependency(
         module = "com.android.application",
-        version = "8.11.0"
+        version = "9.0.1"
     )
     val ksp = Dependency(
         module = "com.google.devtools.ksp",
-        version = "2.2.0-2.0.2"
+        version = "2.2.10-2.0.2"
     )
     val androidKotlin = Dependency(
         module = "org.jetbrains.kotlin.android",
-        version = "2.2.0"
+        version = "2.2.10"
     )
     val composeCompiler = Dependency(
         module="org.jetbrains.kotlin.plugin.compose",
-        version = "2.2.0"
+        version = androidKotlin.version
     )
     val detekt = Dependency(
-        module = "io.gitlab.arturbosch.detekt",
-        version = "1.21.0"
+        module = "dev.detekt",
+        version = "2.0.0-alpha.6"
     )
     val protoBuff = Dependency(
         module = "com.google.protobuf",
-        version = "0.9.4"
+        version = "0.10.0"
     )
     val kotlinKsp = Dependency(
         module = "com.google.devtools.ksp",
@@ -41,7 +41,7 @@ object BuildPlugins {
     )
     val hiltPlugin = Dependency(
         module = "com.google.dagger.hilt.android",
-        version = "2.56.2"
+        version = "2.59.2"
     )
 
     // Used in the traditional buildScript/classpath block
@@ -60,7 +60,7 @@ object BuildPlugins {
     val androidJunit5 = Dependency(
         group = "de.mannodermaus.gradle.plugins",
         module = "android-junit5",
-        version = "1.13.1.0"
+        version = "2.0.1"
     )
     const val androidJunit5ApplyName = "de.mannodermaus.android-junit5"
 
@@ -89,7 +89,7 @@ object BuildPlugins {
 
     val kotlinxSerialization = Dependency(
         module = "org.jetbrains.kotlin.plugin.serialization",
-        version = "1.8.10"
+        version = androidKotlin.version
     )
 }
 
@@ -114,7 +114,7 @@ object Dependencies {
     val vpnModule = Dependency(
         group = "com.gentlebreeze.vpn.module",
         module = "VPNModule-API",
-        version = "2.12.338913"
+        version = "2.12.368108"
     )
     val vpnModuleOpenVPN = Dependency(
         group = vpnModule.group,
@@ -136,7 +136,7 @@ object Dependencies {
     val nativeOpenVpn = Dependency(
         group = "com.gentlebreeze.vpn.openvpn",
         module = "NativeOpenVPN",
-        version = "2.1.0338542@aar"
+        version = "2.1.0367421"
     )
     val nativeStrongSwan = Dependency(
         group = "com.gentlebreeze.vpn.strongswan",
@@ -171,14 +171,14 @@ object Dependencies {
 
     // Detekt
     val detektFormatting = Dependency(
-        group = "io.gitlab.arturbosch.detekt",
-        module = "detekt-formatting",
+        group = "dev.detekt",
+        module = "detekt-rules-ktlint-wrapper",
         version = BuildPlugins.detekt.version
     )
     val detektGitlabReport = Dependency(
         group = "com.gitlab.cromefire",
         module = "detekt-gitlab-report",
-        version = "0.2.2"
+        version = "0.5.0"
     )
 
     // Dagger
@@ -292,10 +292,6 @@ object Dependencies {
     )
 
     // Compose
-    val compose = Dependency(
-        version = "2.2.0"
-    )
-
     val composeRuntime = Dependency(
         group = "androidx.compose.runtime",
         module = "runtime",
@@ -509,7 +505,7 @@ object Dependencies {
     val vpnSdk = Dependency(
         group = "com.wlvpn.vpnsdk",
         module = "sdkv2",
-        version = "2.8.2.364333"
+        version = "2.9.4.381996"
     )
 
     val desugaringJavaApi = Dependency(

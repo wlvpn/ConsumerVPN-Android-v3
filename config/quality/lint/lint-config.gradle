@@ -1,12 +1,12 @@
 android {
-    lintOptions {
-        disable 'GradleDependency'
+    lint {
+        disable.add('GradleDependency')
 
         xmlReport = false
 
-        checkTestSources false
-        ignoreTestSources true
+        checkTestSources = false
+        ignoreTestSources = true
 
-        lintConfig rootProject.file('config/quality/lint/lint-config.xml')
+        lintConfig = rootProject.file('config/quality/lint/lint-config.xml')
     }
 }

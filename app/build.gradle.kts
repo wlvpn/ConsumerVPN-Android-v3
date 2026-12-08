@@ -17,6 +17,8 @@ apply(plugin = BuildPlugins.androidJunit5ApplyName)
 apply(from = "../config/quality/detekt/detekt-config.gradle")
 apply(from = "../config/quality/lint/lint-config.gradle")
 
+detekt.failOnSeverity.set(dev.detekt.gradle.extensions.FailOnSeverity.Info)
+
 android {
     namespace = AndroidSdk.namespace
     compileSdk = AndroidSdk.compileSdk
@@ -114,9 +116,6 @@ android {
         compose = true
         buildConfig = true
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion = Dependencies.compose.version
-    }
     packaging {
         jniLibs {
             // OpenVPN does not work without this when is run through an aab bundle
@@ -210,7 +209,7 @@ protobuf {
 
     generateProtoTasks {
         all().forEach { task ->
-            task.plugins{
+            task.builtins {
                 create("java") {
                     option("lite")
                 }
