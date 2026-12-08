@@ -1,7 +1,3 @@
-build:
-  maxIssues: 0
-  excludeCorrectable: false
-
 config:
   validation: true
   warningsAsErrors: false
@@ -18,9 +14,9 @@ comments:
     - '**/test/**'
     - '**/androidTest/**'
     - '**/*.Test.kt'
-  CommentOverPrivateFunction:
+  DocumentationOverPrivateFunction:
     active: false
-  CommentOverPrivateProperty:
+  DocumentationOverPrivateProperty:
     active: false
   EndOfSentenceFormat:
     active: false
@@ -42,9 +38,8 @@ complexity:
   ComplexInterface:
     active: false
     includeStaticDeclarations: false
-  ComplexMethod:
+  CyclomaticComplexMethod:
     active: true
-    ignoreSingleWhenExpression: false
   LabeledExpression:
     active: false
   LargeClass:
@@ -61,15 +56,15 @@ complexity:
   StringLiteralDuplication:
     active: false
     ignoreAnnotation: true
-    excludeStringsWithLessThan5Characters: true
+    allowedWithLengthLessThan: 5
     ignoreStringsRegex: '$^'
   TooManyFunctions:
     active: false
-    thresholdInFiles: 11
-    thresholdInClasses: 11
-    thresholdInInterfaces: 11
-    thresholdInObjects: 11
-    thresholdInEnums: 11
+    allowedFunctionsPerFile: 11
+    allowedFunctionsPerClass: 11
+    allowedFunctionsPerInterface: 11
+    allowedFunctionsPerObject: 11
+    allowedFunctionsPerEnum: 11
     excludes: '[A-Z][_a-zA-Z0-9]*Contract'
 
 empty-blocks:
@@ -96,7 +91,7 @@ empty-blocks:
     active: true
   EmptyInitBlock:
     active: true
-  EmptyKtFile:
+  EmptyKotlinFile:
     active: true
   EmptySecondaryConstructor:
     active: true
@@ -149,10 +144,10 @@ naming:
   ForbiddenClassName:
     active: false
     forbiddenName: []
-  FunctionMaxLength:
+  FunctionNameMaxLength:
     active: false
     maximumFunctionNameLength: 30
-  FunctionMinLength:
+  FunctionNameMinLength:
     active: false
     minimumFunctionNameLength: 3
   FunctionNaming:
@@ -198,8 +193,6 @@ performance:
 potential-bugs:
   active: true
   excludes: *testPatterns
-  DuplicateCaseInWhenExpression:
-    active: true
   EqualsAlwaysReturnsTrueOrFalse:
     active: false
   EqualsWithHashCodeExist:
@@ -229,8 +222,8 @@ potential-bugs:
   WrongEqualsTypeParameter:
     active: false
 
-# Embed ktlint ruleset
-formatting:
+# Embed ktlint ruleset (renamed from `formatting` in detekt 2.0)
+ktlint:
   active: true
   excludes: *testPatterns
   AnnotationOnSeparateLine:
@@ -341,25 +334,31 @@ formatting:
 style:
   active: true
   excludes: *testPatterns
+  AbstractClassCanBeInterface:
+    active: false
+  AbstractClassCanBeConcreteClass:
+    active: false
+  BracesOnWhenStatements:
+    active: false
   CollapsibleIfStatements:
     active: false
   DataClassContainsFunctions:
     active: false
-    conversionFunctionPrefix: 'to'
+    conversionFunctionPrefix: ['to']
   EqualsNullCall:
     active: false
   ExpressionBodySyntax:
     active: false
   ForbiddenComment:
     active: true
-    values: ['TODO:','FIXME:','STOPSHIP:']
+    comments: ['TODO:','FIXME:','STOPSHIP:']
   ForbiddenImport:
     active: false
-    imports: []
+    forbiddenImports: []
   FunctionOnlyReturningConstant:
     active: false
     ignoreOverridableFunction: true
-    excludedFunctions: 'describeContents'
+    excludedFunctions: ['describeContents']
   LoopWithTooManyJumpStatements:
     active: false
     maxJumpCount: 1
@@ -379,7 +378,7 @@ style:
     excludePackageStatements: true
     excludeImportStatements: true
     excludes: ["**/LogTree.kt"]
-  MayBeConst:
+  MayBeConstant:
     active: false
   ModifierOrder:
     active: true
@@ -393,38 +392,38 @@ style:
     active: true
   OptionalUnit:
     active: false
-  OptionalWhenBraces:
-    active: false
   ProtectedMemberInFinalClass:
     active: false
-  RedundantVisibilityModifierRule:
+  RangeUntilInsteadOfRangeTo:
+    active: false
+  RedundantVisibilityModifier:
     active: false
   ReturnCount:
     active: true
     max: 4
-    excludedFunctions: "equals"
+    excludedFunctions: ["equals"]
   SafeCast:
     active: true
   SerialVersionUIDInSerializableClass:
     active: false
-  SpacingBetweenPackageAndImports:
+  SpacingAfterPackageAndImports:
     active: false
   ThrowsCount:
     active: true
     max: 2
   TrailingWhitespace:
     active: false
-  UnnecessaryAbstractClass:
-    active: false
   UnnecessaryInheritance:
     active: false
   UnnecessaryParentheses:
     active: false
-  UntilInsteadOfRangeTo:
-    active: false
-  UnusedImports:
+  UnusedImport:
     active: true
-  UnusedPrivateMember:
+  UnusedPrivateClass:
+    active: true
+  UnusedPrivateFunction:
+    active: true
+  UnusedPrivateProperty:
     active: true
   UseDataClass:
     active: false

@@ -63,10 +63,16 @@ class RetrieveAllConnectionSettingsInteractor(
                                     }
 
                                     Success(
-                                        connectionSettings, protocolSettings, portList) as Status
+                                        connectionSettings,
+                                        protocolSettings,
+                                        portList
+                                    ) as Status
                                 } else {
                                     Success(
-                                        connectionSettings, protocolSettings, portList) as Status
+                                        connectionSettings,
+                                        protocolSettings,
+                                        portList
+                                    ) as Status
                                 }
                             }
                     }

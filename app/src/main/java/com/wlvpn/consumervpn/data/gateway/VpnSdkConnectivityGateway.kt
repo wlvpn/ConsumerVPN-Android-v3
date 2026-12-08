@@ -39,6 +39,7 @@ import com.wlvpn.vpnsdk.domain.value.Location.Nearest
 import com.wlvpn.vpnsdk.domain.value.LocationRequest
 import com.wlvpn.vpnsdk.domain.value.MultihopConnection
 import com.wlvpn.vpnsdk.domain.value.QuantumResistantMode
+import com.wlvpn.vpnsdk.domain.value.SplitTunnelDomainMode
 import com.wlvpn.vpnsdk.domain.value.SplitTunnelMode
 import com.wlvpn.vpnsdk.domain.value.VpnProtocol.IKEv2
 import com.wlvpn.vpnsdk.domain.value.VpnProtocol.OpenVpn
@@ -116,7 +117,7 @@ class VpnSdkConnectivityGateway(
                     is ProtocolSettings.IKEv2 -> VpnProtocolSettings.IKEv2(
                         allowLan = protocolSettings.allowLan,
                         splitTunnelMode = splitTunnelMode,
-                        splitTunnelDomains = emptyList(),
+                        splitTunnelDomainMode = SplitTunnelDomainMode.Disabled,
                         dns = if (connectionSettings.isThreatProtectionEnabled) {
                             DnsSettings.Protected
                         } else {
@@ -128,7 +129,7 @@ class VpnSdkConnectivityGateway(
                     is ProtocolSettings.OpenVpn -> VpnProtocolSettings.OpenVpn(
                         allowLan = protocolSettings.allowLan,
                         splitTunnelMode = splitTunnelMode,
-                        splitTunnelDomains = emptyList(),
+                        splitTunnelDomainMode = SplitTunnelDomainMode.Disabled,
                         dns = if (connectionSettings.isThreatProtectionEnabled) {
                             DnsSettings.Protected
                         } else {
@@ -153,7 +154,7 @@ class VpnSdkConnectivityGateway(
                     is ProtocolSettings.Wireguard -> VpnProtocolSettings.WireGuard(
                         allowLan = protocolSettings.allowLan,
                         splitTunnelMode = splitTunnelMode,
-                        splitTunnelDomains = emptyList(),
+                        splitTunnelDomainMode = SplitTunnelDomainMode.Disabled,
                         dns = if (connectionSettings.isThreatProtectionEnabled) {
                             DnsSettings.Protected
                         } else {

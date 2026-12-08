@@ -1,6 +1,7 @@
 package com.wlvpn.consumervpn.presentation.locations
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
@@ -106,46 +107,50 @@ fun LocationsTopAppBar(
                 }
             }
 
-            IconButton(
-                onClick = { showMenu = !showMenu },
-                colors = IconButtonDefaults.iconButtonColors(
-                    contentColor = LocalColors.current.extendedColors.controlNormalColor
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Sort,
-                    contentDescription = "Localized description"
-                )
-            }
-            DropdownMenu(
-                expanded = showMenu,
-                onDismissRequest = { showMenu = false },
-                modifier = Modifier.background(
-                    LocalColors.current.scheme.background
-                )
-            ) {
-                MenuItemWithCheckMark(stringResource(
-                    id =
-                    R.string.locations_screen_sort_menu_country
-                ), countrySelected, onClick = {
-                    showMenu = false
-                    countrySelected = true
-                    citySelected = false
-                    expandedSearch = false
-                    searchText = ""
-                    sortByCountry()
+            Box {
+                IconButton(
+                    onClick = { showMenu = !showMenu },
+                    colors = IconButtonDefaults.iconButtonColors(
+                        contentColor = LocalColors.current.extendedColors.controlNormalColor
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Sort,
+                        contentDescription = "Localized description"
+                    )
                 }
-                )
-                MenuItemWithCheckMark(stringResource(id = R.string.locations_screen_sort_menu_city),
-                    citySelected, onClick = {
-                        showMenu = false
-                        citySelected = true
-                        countrySelected = false
-                        expandedSearch = false
-                        searchText = ""
-                        sortByCity()
-                    }
-                )
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false },
+                    modifier = Modifier.background(
+                        LocalColors.current.scheme.background
+                    )
+                ) {
+                    MenuItemWithCheckMark(
+                        text = stringResource(id = R.string.locations_screen_sort_menu_country),
+                        showIcon = countrySelected,
+                        onClick = {
+                            showMenu = false
+                            countrySelected = true
+                            citySelected = false
+                            expandedSearch = false
+                            searchText = ""
+                            sortByCountry()
+                        }
+                    )
+                    MenuItemWithCheckMark(
+                        text = stringResource(id = R.string.locations_screen_sort_menu_city),
+                        showIcon = citySelected,
+                        onClick = {
+                            showMenu = false
+                            citySelected = true
+                            countrySelected = false
+                            expandedSearch = false
+                            searchText = ""
+                            sortByCity()
+                        }
+                    )
+                }
             }
         }
     )

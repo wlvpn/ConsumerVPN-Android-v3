@@ -53,7 +53,7 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     val homeEvent = MutableLiveData<HomeEvent>(HomeEvent.Disconnected)
-    val geoLocationEvent = MutableLiveData<GeoLocationEvent>()
+    val geoLocationEvent = MutableLiveData<GeoLocationEvent?>()
     val selectedTargetEvent = MutableLiveData<SelectedTargetEvent>()
 
     private val failureEventFlow = MutableStateFlow<FailureEvent?>(null)

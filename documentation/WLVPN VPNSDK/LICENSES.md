@@ -1,7 +1,7 @@
 # Open Sources License
 
 
-## Bouncy Castle – Open-source cryptographic APIs - 1.84
+## Bouncy Castle – Open-source cryptographic APIs - 1.87
 > - **License**: MIT License
 > - **Project URL**: https://www.bouncycastle.org/
 
@@ -57,7 +57,7 @@
 > - **License**: Apache License, Version 2.0
 > - **Project URL**: https://github.com/mockk/mockk
 
-## OpenVPN - 2.1.0351319@aar
+## OpenVPN - 2.1.0367421
 > - **License**: GPL v2.0
 > - **Project URL**: https://openvpn.net/
 
@@ -65,7 +65,7 @@
 > - **License**: GPL v2.0
 > - **Project URL**: https://wiki.strongswan.org/projects/strongswan
 
-## Wireguard® - Android - 1.0.20211029.492.341698
+## Wireguard® - Android - 1.0.20260315.519.380926
 > - **License**: GPL v2.0
 > - **Project URL**: https://git.zx2c4.com/wireguard-android/
 
